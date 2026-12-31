@@ -99,7 +99,7 @@ export MCP_AUTH_TOKEN="$(openssl rand -hex 32)"
 uv run main.py
 ```
 
-Keep the generated token in the server's secret/environment settings. Configure your HTTPS reverse proxy or private tunnel to forward to `127.0.0.1:8000`, and configure the MCP client to send the header:
+Keep the generated token in the server's secret/environment settings. The Streamable HTTP MCP endpoint is normally `https://YOUR_HOST/mcp` after your HTTPS reverse proxy or private tunnel forwards to `127.0.0.1:8000`. Configure the MCP client to send the header:
 
 ```
 Authorization: Bearer YOUR_MCP_AUTH_TOKEN

@@ -247,5 +247,41 @@ def download_media(message_id: str, chat_jid: str) -> Dict[str, Any]:
         }
 
 if __name__ == "__main__":
-    # Initialize and run the server
-    mcp.run(transport='stdio')
+    import os
+    import secrets
+
+    transport = os.getenv("MCP_TRANSPORT", "stdio").strip().lower()
+
+    if transport == "stdio":
+        # Keep the original local integration behavior as the safe default.
+        mcp.run(transport="stdio")
+    elif transport in {"streamable-http", "http"}:
+        # Remote access must always be protected by a bearer token.
+        token = os.getenv("MCP_AUTH_TOKEN", "")
+        if len(token) < 32:
+            raise SystemExit(
+                "MCP_AUTH_TOKEN is required for HTTP mode and must be at least 32 characters."
+            )
+
+        import uvicorn
+        from starlette.middleware.base import BaseHTTPMiddleware
+        from starlette.responses import JSONResponse
+
+        class BearerTokenMiddleware(BaseHTTPMiddleware):
+            async def dispatch(self, request, call_next):
+                supplied = request.headers.get("authorization", "")
+                expected = f"Bearer {token}"
+                if not secrets.compare_digest(supplied, expected):
+                    return JSONResponse(
+                        {"error": "Unauthorized"}, status_code=401,
+                        headers={"WWW-Authenticate": "Bearer"}
+                    )
+                return await call_next(request)
+
+        app = mcp.streamable_http_app()
+        app.add_middleware(BearerTokenMiddleware)
+        host = os.getenv("MCP_HOST", "127.0.0.1")
+        port = int(os.getenv("MCP_PORT", "8000"))
+        uvicorn.run(app, host=host, port=port, proxy_headers=False)
+    else:
+        raise SystemExit("MCP_TRANSPORT must be 'stdio' or 'streamable-http'.")

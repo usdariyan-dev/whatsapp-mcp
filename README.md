@@ -84,6 +84,31 @@ Here's an example of what you can do when it's connected to Claude.
 
    Or restart Cursor.
 
+### Remote MCP mode (for a separate WhatsApp server)
+
+The default setup above uses local stdio and is suitable for desktop MCP clients. If the WhatsApp account is running on a separate Linux server, run **both** the Go bridge and Python MCP server on that same machine, then expose the Python MCP endpoint through a trusted HTTPS reverse proxy or private tunnel.
+
+The repository now supports authenticated MCP Streamable HTTP:
+
+```bash
+cd whatsapp-mcp-server
+export MCP_TRANSPORT=streamable-http
+export MCP_HOST=127.0.0.1
+export MCP_PORT=8000
+export MCP_AUTH_TOKEN="$(openssl rand -hex 32)"
+uv run main.py
+```
+
+Keep the generated token in the server's secret/environment settings. Configure your HTTPS reverse proxy or private tunnel to forward to `127.0.0.1:8000`, and configure the MCP client to send the header:
+
+```
+Authorization: Bearer YOUR_MCP_AUTH_TOKEN
+```
+
+Do not publish port 8000 directly without HTTPS and the bearer token. The Go bridge's internal REST API is now bound to `127.0.0.1:8080` only; keep it private. The Python MCP process must run on the same machine as the bridge because it reads the local SQLite message database and calls the local bridge API.
+
+To keep using Claude Desktop/Cursor locally, leave `MCP_TRANSPORT` unset; stdio remains the default.
+
 ### Windows Compatibility
 
 If you're running this project on Windows, be aware that `go-sqlite3` requires **CGO to be enabled** in order to compile and work properly. By default, **CGO is disabled on Windows**, so you need to explicitly enable it and have a C compiler installed.
